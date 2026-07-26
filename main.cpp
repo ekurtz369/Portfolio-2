@@ -45,7 +45,6 @@ void make_board() {
         board[2][5] = '$';
 
         board[1][3] = 'v';
-        board[3][5] = '<';
         board[5][2] = '^';
     }
 
@@ -69,7 +68,7 @@ void make_board() {
         board[5][5] = '$';
 
         board[2][5] = 'v';
-        board[5][2] = '>';
+        board[4][2] = '>';
     }
 
     if (map == 3) {
@@ -112,23 +111,50 @@ bool isGuard(char c) {
     return (c == '^' || c == 'v' || c == '<' || c == '>');
 }
 
-bool move_player(char move) {
+
+
+bool move_player() {
+
+    bool valid_input;
+    char move;
 
     int newRow = playerRow;
     int newCol = playerCol;
 
-    if (move == 'w') {
-        newRow--;
-    }
-    else if (move == 's') {
-        newRow++;
-    }
-    else if (move == 'a') {
-        newCol--;
-    }
-    else if (move == 'd') {
-        newCol++;
-    }
+    do {
+        cin >> move;
+
+        if (cin.fail()) {
+            valid_input = false;
+            cout << endl << "Please use wasd to move! ";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        }
+
+        if (move == 'w') {
+            valid_input = true;
+            newRow--;
+        }
+        else if (move == 's') {
+            valid_input = true;
+            newRow++;
+        }
+        else if (move == 'a') {
+            valid_input = true;
+            newCol--;
+        }
+        else if (move == 'd') {
+            valid_input = true;
+            newCol++;
+        }
+        else
+        {
+            valid_input = false;
+            cout << endl << "Please use wasd to move! ";
+        }
+
+    } while (!valid_input);
+
     char target = board[newRow][newCol];
 
     if (target == '#') {
@@ -180,55 +206,52 @@ void move_guards() {
     for (int r = 0; r < 7; r++) {
         for (int c = 0; c < 7; c++) {
 
-            if (!isGuard(board[r][c])) {
+            if (!isGuard(board[r][c])) { 
                 continue;
             }
+
             char guard = board[r][c];
+            int dr = 0, dc = 0;
 
-            int dr = 0;
-            int dc = 0;
-
-            if (guard == '^') {
-                dr = -1;
+            if (guard == '^') { 
+                dr = -1; 
             }
-            if (guard == 'v') {
-                dr = 1;
+            if (guard == 'v') { 
+                dr = 1; 
             }
             if (guard == '<') {
-                dc = -1;
+                dc = -1; 
             }
             if (guard == '>') {
-                dc = 1;
+                dc = 1; 
             }
 
             int nr = r + dr;
             int nc = c + dc;
 
-            if (board[nr][nc] != ' ') {
-
+            bool Out_of_Bounds = (nr < 0 || nr >= 7 || nc < 0 || nc >= 7);
+            if (Out_of_Bounds || board[nr][nc] != ' ') {
                 guard = opposite(guard);
+                dr = 0; dc = 0;
 
-                dr = 0;
-                dc = 0;
-
-                if (guard == '^') {
-                    dr = -1;
-                }
-                if (guard == 'v') {
-                    dr = 1;
-                }
-                if (guard == '<') {
-                    dc = -1;
-                }
-                if (guard == '>') {
-                    dc = 1;
-                }
+                if (guard == '^') { dr = -1; }
+                if (guard == 'v') { dr = 1; }
+                if (guard == '<') { dc = -1; }
+                if (guard == '>') { dc = 1; }
 
                 nr = r + dr;
                 nc = c + dc;
+
+                bool Other_Out_Of_Bounds = (nr < 0 || nr >= 7 || nc < 0 || nc >= 7);
+                if (Other_Out_Of_Bounds || board[nr][nc] != ' ') {
+                    nr = r;
+                    nc = c;
+                }
             }
 
-            temp[r][c] = ' ';
+            if (temp[r][c] == board[r][c]) {
+                temp[r][c] = ' ';
+            }
 
             if (nr == playerRow && nc == playerCol) {
                 gameOver = true;
@@ -244,6 +267,7 @@ void move_guards() {
         }
     }
 }
+
 
 void check_vision() {
 
@@ -306,6 +330,48 @@ void check_turns() {
     }
 }
 
+void menu_validation() {
+    bool valid_input;
+    string response;
+    do {
+        cin >> response;
+
+        if (cin.fail()) {
+            valid_input = false;
+            cout << endl << "Please enter the name or number of the map you wish to play! ";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        }
+
+        for (char& c : response) {
+            c = tolower(c);
+        }
+
+        if (response == "1" || response == "beginner") {
+            map = 1;
+            turns = 15;
+            valid_input = true;
+        }
+        else if (response == "2" || response == "intermediate") {
+            map = 2;
+            turns = 12;
+            valid_input = true;
+        }
+        else if (response == "3" || response == "advanced") {
+            map = 3;
+            turns = 18;
+            valid_input = true;
+        }
+        else
+        {
+            valid_input = false;
+            cout << endl << "Please enter the name or number of the map you wish to play! ";
+        }
+
+    } while (!valid_input);
+
+}
+
 
 int main() {
 
@@ -322,26 +388,7 @@ int main() {
         cout << "2) Intermediate" << endl;
         cout << "3) Advanced" << endl << endl;
 
-        string response;
-        cin >> response;
-
-        for (char& c : response)
-            c = tolower(c);
-
-        if (response == "1" || response == "beginner") {
-            map = 1;
-            turns = 15;
-        }
-
-        if (response == "2" || response == "intermediate") {
-            map = 2;
-            turns = 12;
-        }
-
-        if (response == "3" || response == "advanced") {
-            map = 3;
-            turns = 18;
-        }
+        menu_validation();
 
         make_board();
 
@@ -357,14 +404,9 @@ int main() {
                 break;
             }
 
-            cout << endl << "Move (WASD): ";
+            cout << endl << "Move (wasd): ";
 
-            string move;
-            cin >> move;
-
-            move[0] = tolower(move[0]);
-
-            if (move_player(move[0])) {
+            if (move_player() == true) {
                 turns--;
             }
 
