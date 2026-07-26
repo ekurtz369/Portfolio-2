@@ -1,9 +1,18 @@
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace std;
 
-char board[7][7];
+struct Grid {
+    char type;
+    char interactable;
+    int category;
+    char unique;
+    bool is_triggered;
+};
+
+Grid board[7][7];
 
 int turns;
 int map;
@@ -14,169 +23,31 @@ int playerCol;
 bool gameOver = false;
 bool winGame = false;
 
-void make_board() {
-    for (int i = 0; i < 7; i++) {
-        for (int j = 0; j < 7; j++) {
-            board[i][j] = ' ';
-        }
-    }
 
-    if (map == 1) {
+struct Guard {
+    int r;
+    int c;
+    char direction;
+    bool area_patrol;
+};
 
-        for (int i = 0; i < 7; i++) {
-            board[0][i] = '#';
-            board[6][i] = '#';
-            board[i][6] = '#';
-        }
+vector<Guard> guards;
 
-        for (int i = 0; i < 5; i++) {
-            board[i][0] = '#';
-        }
-
-        board[2][2] = '#';
-        board[2][4] = '#';
-        board[4][3] = '#';
-        board[4][5] = '#';
-
-        board[5][0] = '@';
-        playerRow = 5;
-        playerCol = 0;
-
-        board[2][5] = '$';
-
-        board[1][3] = 'v';
-        board[5][2] = '^';
-    }
-
-    if (map == 2) {
-
-        for (int i = 0; i < 7; i++) {
-            board[0][i] = '#';
-            board[6][i] = '#';
-            board[i][0] = '#';
-            board[i][6] = '#';
-        }
-
-        board[2][2] = '#';
-        board[3][2] = '#';
-        board[4][4] = '#';
-
-        board[1][1] = '@';
-        playerRow = 1;
-        playerCol = 1;
-
-        board[5][5] = '$';
-
-        board[2][5] = 'v';
-        board[4][2] = '>';
-    }
-
-    if (map == 3) {
-
-        for (int i = 0; i < 7; i++) {
-            board[0][i] = '#';
-            board[6][i] = '#';
-            board[i][0] = '#';
-            board[i][6] = '#';
-        }
-
-        board[2][2] = '#';
-        board[2][3] = '#';
-
-        board[4][2] = '#';
-        board[4][4] = '#';
-
-        board[1][1] = '@';
-        playerRow = 1;
-        playerCol = 1;
-
-        board[5][5] = '$';
-
-        board[2][4] = 'v';
-        board[5][1] = '>';
-    }
-}
-
-void print_board() {
-
-    for (int i = 0; i < 7; i++) {
-        for (int j = 0; j < 7; j++) {
-            cout << board[i][j];
-        }
-        cout << endl;
-    }
-}
-
-bool isGuard(char c) {
+bool is_guard(char c) {
     return (c == '^' || c == 'v' || c == '<' || c == '>');
 }
 
-
-
-bool move_player() {
-
-    bool valid_input;
-    char move;
-
-    int newRow = playerRow;
-    int newCol = playerCol;
-
-    do {
-        cin >> move;
-
-        if (cin.fail()) {
-            valid_input = false;
-            cout << endl << "Please use wasd to move! ";
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        }
-
-        if (move == 'w') {
-            valid_input = true;
-            newRow--;
-        }
-        else if (move == 's') {
-            valid_input = true;
-            newRow++;
-        }
-        else if (move == 'a') {
-            valid_input = true;
-            newCol--;
-        }
-        else if (move == 'd') {
-            valid_input = true;
-            newCol++;
-        }
-        else
-        {
-            valid_input = false;
-            cout << endl << "Please use wasd to move! ";
-        }
-
-    } while (!valid_input);
-
-    char target = board[newRow][newCol];
-
-    if (target == '#') {
-        cout << "You cant move through a wall! Try again." << endl;
-        return false;
+char rotate(char guard) {
+    if (guard == '^') {
+        return '>';
     }
-
-    if (isGuard(target)) {
-        gameOver = true;
+    if (guard == '>') {
+        return 'v';
     }
-
-    if (target == '$') {
-        winGame = true;
+    if (guard == 'v') {
+        return '<';
     }
-
-    board[playerRow][playerCol] = ' ';
-    board[newRow][newCol] = '@';
-
-    playerRow = newRow;
-    playerCol = newCol;
-
-    return true;
+    return '^';
 }
 
 char opposite(char guard) {
@@ -193,153 +64,423 @@ char opposite(char guard) {
     return '<';
 }
 
-void move_guards() {
+void tiles(int r, int c, char t) {
+    board[r][c].is_triggered = false;
+    board[r][c].type = t;
+    board[r][c].interactable = 'N';
+    board[r][c].category = 0;
+    board[r][c].unique = t;
+}
 
-    char temp[7][7];
+void add_door(int r, int c, int cat, char sym) {
+    board[r][c].is_triggered = false;
+    board[r][c].type = '#';
+    board[r][c].interactable = 'D';
+    board[r][c].category = cat;
+    board[r][c].unique = sym;
+}
 
+void add_switch(int r, int c, int cat, char sym) {
+    board[r][c].is_triggered = false;
+    board[r][c].type = '.';
+    board[r][c].interactable = 'S';
+    board[r][c].category = cat;
+    board[r][c].unique = sym;
+}
+
+
+void make_board() {
+    guards.clear();
     for (int i = 0; i < 7; i++) {
         for (int j = 0; j < 7; j++) {
-            temp[i][j] = board[i][j];
+            tiles(i, j, ' ');
         }
     }
 
-    for (int r = 0; r < 7; r++) {
-        for (int c = 0; c < 7; c++) {
+    if (map == 1) {
+        for (int i = 0; i < 7; i++) {
+            tiles(0, i, '#');
+            tiles(6, i, '#');
 
-            if (!isGuard(board[r][c])) { 
-                continue;
+            tiles(i, 0, '#');
+            tiles(i, 6, '#');
+        }
+        playerRow = 5;
+        playerCol = 1;
+        tiles(1, 5, '$');
+
+        add_switch(5, 3, 1, 'a');
+        add_door(3, 3, 1, 'A');
+
+        add_switch(5, 5, 2, 'b');
+        add_door(1, 4, 2, 'B');
+
+        guards.push_back({ 2, 2, 'v', false });
+    }
+    else if (map == 2) {
+        for (int i = 0; i < 7; i++) {
+            tiles(0, i, '#');
+            tiles(6, i, '#');
+
+            tiles(i, 0, '#');
+            tiles(i, 6, '#');
+        }
+        tiles(2, 2, '#');
+        tiles(2, 3, '#'); 
+        tiles(2, 4, '#');
+
+        tiles(3, 2, '#');
+        tiles(3, 3, '#');
+        tiles(3, 4, '#');
+
+        tiles(4, 2, '#'); 
+        tiles(4, 3, '#'); 
+        tiles(4, 4, '#');
+
+        playerRow = 5;
+        playerCol = 5;
+        tiles(1, 5, '$');
+
+        guards.push_back({ 1, 1, '>', true });
+    }
+    else if (map == 3) {
+        for (int i = 0; i < 7; i++) {
+            tiles(0, i, '#');
+            tiles(6, i, '#');
+
+            tiles(i, 0, '#');
+            tiles(i, 6, '#');
+        }
+        tiles(2, 2, '#');
+        tiles(4, 4, '#');
+
+        tiles(1, 4, '#');
+        tiles(5, 2, '#');
+
+        playerRow = 1;
+        playerCol = 1;
+        tiles(5, 5, '$');
+
+        guards.push_back({ 3, 3, '^', true });
+    }
+    else if (map == 4) {
+        for (int i = 0; i < 7; i++) {
+            tiles(0, i, '#');
+            tiles(6, i, '#');
+
+            tiles(i, 0, '#');
+            tiles(i, 6, '#');
+        }
+        playerRow = 1; 
+        playerCol = 1;
+        tiles(5, 5, '$');
+
+        add_switch(3, 3, 3, 'a');
+        add_door(4, 5, 3, 'A');
+
+        guards.push_back({ 1, 3, 'v', false });
+    }
+}
+
+void print_board() {
+    char visual[7][7];
+    
+    for (int i = 0; i < 7; i++) {
+        for (int j = 0; j < 7; j++) {
+            if (board[i][j].interactable != 'N') {
+                visual[i][j] = board[i][j].unique;
             }
-
-            char guard = board[r][c];
-            int dr = 0, dc = 0;
-
-            if (guard == '^') { 
-                dr = -1; 
+            else {
+                visual[i][j] = board[i][j].type;
             }
-            if (guard == 'v') { 
-                dr = 1; 
-            }
-            if (guard == '<') {
-                dc = -1; 
-            }
-            if (guard == '>') {
-                dc = 1; 
-            }
+        }
+    }
+    
+    for (const auto& g : guards) {
+        visual[g.r][g.c];
+        if (g.area_patrol) {
+            visual[g.r][g.c] = toupper(g.direction);
+        }
+        else {
+            visual[g.r][g.c] = g.direction;
+        }
+    }
 
-            int nr = r + dr;
-            int nc = c + dc;
+    visual[playerRow][playerCol] = '@';
 
-            bool Out_of_Bounds = (nr < 0 || nr >= 7 || nc < 0 || nc >= 7);
-            if (Out_of_Bounds || board[nr][nc] != ' ') {
-                guard = opposite(guard);
-                dr = 0; dc = 0;
+    for (int i = 0; i < 7; i++) {
+        for (int j = 0; j < 7; j++) {
+            cout << visual[i][j];
+        }
+        cout << endl;
+    }
+}
 
-                if (guard == '^') { dr = -1; }
-                if (guard == 'v') { dr = 1; }
-                if (guard == '<') { dc = -1; }
-                if (guard == '>') { dc = 1; }
+void check_switch(int r, int c) {
+    if (board[r][c].interactable == 'S') {
+        int cat = board[r][c].category;
 
-                nr = r + dr;
-                nc = c + dc;
+        board[r][c].is_triggered = !board[r][c].is_triggered;
 
-                bool Other_Out_Of_Bounds = (nr < 0 || nr >= 7 || nc < 0 || nc >= 7);
-                if (Other_Out_Of_Bounds || board[nr][nc] != ' ') {
-                    nr = r;
-                    nc = c;
+        for (int i = 0; i < 7; i++) {
+            for (int j = 0; j < 7; j++) {
+                if (board[i][j].interactable == 'D' && board[i][j].category == cat) {
+                    if (board[r][c].is_triggered){
+                        board[i][j].type = '.';
+                        board[i][j].unique = '.';
+                    }
+                    else {
+                        board[i][j].type = '#';
+                        if (cat == 1) {
+                            board[i][j].unique = 'A';
+                        }
+                        else if (cat == 2) {
+                            board[i][j].unique = 'B';
+                        }
+                        else {
+                            board[i][j].unique = 'C';
+                        }
+                    }
+                    if (board[i][j].type == '#' && i == playerRow && j == playerCol) {
+                        cout << endl << "CRUSHED! A door closed on you!" << endl;
+                        gameOver = true;
+                    }
                 }
             }
-
-            if (temp[r][c] == board[r][c]) {
-                temp[r][c] = ' ';
-            }
-
-            if (nr == playerRow && nc == playerCol) {
-                gameOver = true;
-            }
-
-            temp[nr][nc] = guard;
-        }
-    }
-
-    for (int i = 0; i < 7; i++) {
-        for (int j = 0; j < 7; j++) {
-            board[i][j] = temp[i][j];
         }
     }
 }
 
+bool move_player() {
+    bool valid_input;
+    string choice;
+    int newRow = playerRow;
+    int newCol = playerCol;
 
-void check_vision() {
+    do {
+        cout << endl << "Move (wasd) or type 'inspect': ";
+        cin >> choice;
+        if (cin.fail()) {
+            valid_input = false;
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            continue;
+        }
 
-    for (int r = 0; r < 7; r++) {
-        for (int c = 0; c < 7; c++) {
+        if (choice == "inspect") {
+            int ir, ic;
+            cout << "Enter the row to inspect (0-6): ";
+            cin >> ir;
+            cout << "Enter the column to inspect (0-6): ";
+            cin >> ic;
 
-            if (!isGuard(board[r][c])) {
-                continue;
+            if (cin.fail() || ir < 0 || ir >= 7 || ic < 0 || ic >= 7) {
+                cout << "Invalid coordinates!" << endl;
+                cin.clear();
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            }
+            else {
+                cout << "--- Inspection Report [" << ir << "][" << ic << "] ---" << endl;
+                if (board[ir][ic].interactable == 'D') {
+                    string state;
+                    if (board[ir][ic].type == '.') {
+                        state = "OPENED";
+                    }
+                    else {
+                        state = "CLOSED";
+                    }
+                    cout << "Tile contains a Door (Category " << board[ir][ic].category << ") Status: " << state << endl;
+                }
+                else if (board[ir][ic].interactable == 'S') {
+                    cout << "Tile contains a Switch (Category " << board[ir][ic].category << ")" << endl;
+                }
+                else if (board[ir][ic].type == '#') {
+                    cout << "Tile contains a Wall." << endl;
+                }
+                else if (board[ir][ic].type == '$') {
+                    cout << "Tile contains the Goal ($)." << endl;
+                }
+                else {
+                    cout << "Tile contains an Open Pathway." << endl;
+                }
+
+                if (ir == playerRow && ic == playerCol) {
+                    cout << "You are standing here (@)." << endl;
+                }
+                for (const auto& g : guards) {
+                    if (g.r == ir && g.c == ic) {
+                        cout << "A Guard facing '" << g.direction << "' (";
+                        if (g.area_patrol) {
+                            cout << "Area Patrolling";
+                        }
+                        else {
+                            cout << "Line Patrolling";
+                        }
+                        cout <<") is standing here." << endl;
+                    }
+                }
+                cout << "---------------------------------" << endl;
+            }
+            return false;
+        }
+
+        if (choice == "w") { 
+            valid_input = true;
+            newRow--; 
+        }
+        else if (choice == "s") { 
+            valid_input = true; 
+            newRow++; 
+        }
+        else if (choice == "a") 
+        { valid_input = true;
+        newCol--;
+        }
+        else if (choice == "d") 
+        { valid_input = true; 
+        newCol++; 
+        }
+        else {
+            valid_input = false;
+            cout << "Please use wasd to move or type 'inspect'!";
+        }
+    } while (!valid_input);
+
+    char target_tile = board[newRow][newCol].type;
+    if (target_tile == '#') {
+        cout << "You can't move through walls or locked doors! Try again." << endl;
+        return false;
+    }
+
+    playerRow = newRow;
+    playerCol = newCol;
+    check_switch(playerRow, playerCol);
+
+    for (const auto& g : guards) {
+        if (g.r == playerRow && g.c == playerCol) {
+            gameOver = true;
+        }
+    }
+
+    if (target_tile == '$') {
+        winGame = true;
+    }
+    return true;
+}
+
+void move_guards() {
+    for (auto& g : guards) {
+        int dr = 0, dc = 0;
+        if (g.direction == '^') {
+            dr = -1;
+        }
+        if (g.direction == 'v') {
+            dr = 1;
+        }
+        if (g.direction == '<') {
+            dc = -1;
+        }
+        if (g.direction == '>') {
+            dc = 1;
+        }
+
+        int nr = g.r + dr;
+        int nc = g.c + dc;
+
+        bool collision = (nr < 0 || nr >= 7 || nc < 0 || nc >= 7 || board[nr][nc].type == '#');
+
+        if (collision) {
+            if (g.area_patrol) {
+                g.direction = rotate(g.direction);
+            }
+            else {
+                g.direction = opposite(g.direction);
             }
 
-            char guard = board[r][c];
-
-            int dr = 0;
-            int dc = 0;
-
-            if (guard == '^') {
+            dr = 0;
+            dc = 0;
+            if (g.direction == '^') {
                 dr = -1;
             }
-            if (guard == 'v') {
+            if (g.direction == 'v') {
                 dr = 1;
             }
-            if (guard == '<') {
+            if (g.direction == '<') {
                 dc = -1;
             }
-            if (guard == '>') {
+            if (g.direction == '>') {
                 dc = 1;
             }
 
-            int row = r + dr;
-            int col = c + dc;
+            nr = g.r + dr;
+            nc = g.c + dc;
 
-            while (row >= 0 && row < 7 &&
-                col >= 0 && col < 7) {
-
-                if (row == playerRow &&
-                    col == playerCol) {
-
-                    gameOver = true;
-                    return;
-                }
-
-                if (board[row][col] != ' ') {
-                    break;
-                }
-
-                row += dr;
-                col += dc;
+            if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7 || board[nr][nc].type == '#') {
+                nr = g.r; nc = g.c;
             }
+        }
+
+        g.r = nr;
+        g.c = nc;
+        check_switch(g.r, g.c);
+
+        if (g.r == playerRow && g.c == playerCol) {
+            gameOver = true;
         }
     }
 }
 
-void check_turns() {
+void check_vision() {
+    for (const auto& g : guards) {
+        int dr = 0;
+        int dc = 0;
+        if (g.direction == '^') {
+            dr = -1;
+        }
+        if (g.direction == 'v') {
+            dr = 1;
+        }
+        if (g.direction == '<') {
+            dc = -1;
+        }
+        if (g.direction == '>') {
+            dc = 1;
+        }
+        int row = g.r + dr; 
+        int col = g.c + dc;
 
-    cout << "Moves Remaining: " << turns << endl;
-
-    if (turns <= 0) {
-        cout << endl << "Out of moves!" << endl;
-        gameOver = true;
+        while (row >= 0 && row < 7 && col >= 0 && col < 7) {
+            if (row == playerRow && col == playerCol) {
+                gameOver = true; 
+                return; 
+            }
+            if (board[row][col].type == '#') {
+                break;
+            }
+            row += dr;
+            col += dc;
+        }
     }
 }
 
+void check_turns() { 
+    cout << "Moves Remaining: " << turns << endl; 
+    if (turns <= 0) {
+        cout << endl << "Out of moves!" << endl;
+        gameOver = true;
+    } 
+}
+
 void menu_validation() {
-    bool valid_input;
-    string response;
+    bool valid_input; 
+    string response; 
     do {
-        cin >> response;
+        getline(cin, response);
 
         if (cin.fail()) {
-            valid_input = false;
-            cout << endl << "Please enter the name or number of the map you wish to play! ";
-            cin.clear();
+            valid_input = false; 
+            cout << endl << "Please enter the name or number of the map you wish to play!" << endl;
+            cin.clear(); 
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
         }
 
@@ -347,29 +488,31 @@ void menu_validation() {
             c = tolower(c);
         }
 
-        if (response == "1" || response == "beginner") {
-            map = 1;
-            turns = 15;
-            valid_input = true;
+        if (response == "1" || response == "level one") {
+            map = 1; 
+            turns = 20; 
+            valid_input = true; 
         }
-        else if (response == "2" || response == "intermediate") {
+        else if (response == "2" || response == "level two") {
             map = 2;
-            turns = 12;
+            turns = 20; 
             valid_input = true;
         }
-        else if (response == "3" || response == "advanced") {
-            map = 3;
-            turns = 18;
-            valid_input = true;
+        else if (response == "3" || response == "level three") {
+            map = 3; 
+            turns = 25; 
+            valid_input = true; 
         }
-        else
-        {
-            valid_input = false;
-            cout << endl << "Please enter the name or number of the map you wish to play! ";
+        else if (response == "4" || response == "level four") {
+            map = 4; 
+            turns = 15; 
+            valid_input = true; 
         }
-
+        else { 
+            valid_input = false; 
+            cout << "Please enter the name or number of the map you wish to play!" << endl;
+        }
     } while (!valid_input);
-
 }
 
 
@@ -384,61 +527,59 @@ int main() {
 
         cout << "Welcome to Generic Spy Game!" << endl;
         cout << "Choose a map:" << endl;
-        cout << "1) Beginner" << endl;
-        cout << "2) Intermediate" << endl;
-        cout << "3) Advanced" << endl << endl;
+        cout << "1) Level One" << endl;
+        cout << "2) Level Two" << endl;
+        cout << "3) Level Three" << endl;
+        cout << "4) Level Four" << endl << endl;
 
-        menu_validation();
+         menu_validation(); 
 
-        make_board();
+         make_board(); 
 
-        while (!gameOver && !winGame) {
-
+         while (!gameOver && !winGame) {
             print_board();
 
-            check_turns();
+            check_turns(); 
 
-            check_vision();
+            check_vision(); 
 
-            if (gameOver) {
+            if (gameOver) { 
                 break;
             }
-
-            cout << endl << "Move (wasd): ";
 
             if (move_player() == true) {
                 turns--;
+                if (winGame || gameOver) {
+                    break;
+                }
+
+                move_guards();
+
+                check_vision();
             }
+         }
 
-            if (winGame || gameOver) {
-                break;
-            }
+         print_board();
 
-            move_guards();
+         if (winGame) {
+             cout << endl << "MISSION SUCCESS!" << endl;
+         }
+         else {
+             cout << endl << "MISSION FAILED!" << endl;
+         }
 
-            check_vision();
-        }
+         string again;
 
-        print_board();
+         cout << endl << "Play another level? (y/n): ";
+         cin >> again;
 
-        if (winGame) {
-            cout << endl << "MISSION SUCCESS!" << endl;
-        }
-        else {
-            cout << endl << "MISSION FAILED!" << endl;
-        }
+         for (char& c : again) {
+             c = tolower(c);
+         }
 
-        string again;
-
-        cout << endl << "Play another level? (y/n): ";
-        cin >> again;
-
-        for (char& c : again) {
-            c = tolower(c);
-        }
-
-        if (again != "y" && again != "yes") {
-            playAgain = false;
-        }
+         if (again != "y" && again != "yes") {
+             playAgain = false;
+         }
+         cin.ignore(numeric_limits<streamsize>::max(), '\n');
     }
 }
